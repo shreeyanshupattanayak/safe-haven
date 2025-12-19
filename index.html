@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SafeHaven 💗</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💗</text></svg>">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp, doc, setDoc, getDoc, updateDoc, arrayUnion, deleteDoc, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDrpBuFqUsMc4IMk-yi0dKe_Pit5TyC-po",
+            authDomain: "studio-795558080-d46b5.firebaseapp.com",
+            projectId: "studio-795558080-d46b5",
+            storageBucket: "studio-795558080-d46b5.firebasestorage.app",
+            messagingSenderId: "800549140426",
+            appId: "1:800549140426:web:837784e8c5a7287772c133"
+        };
+        const app = initializeApp(firebaseConfig);
+        window.db = getFirestore(app);
+        window.fb = { collection, addDoc, query, where, onSnapshot, serverTimestamp, doc, setDoc, getDoc, updateDoc, arrayUnion, deleteDoc, orderBy };
+    </script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: sans-serif; background: #fff1f2; overflow: hidden; touch-action: manipulation; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .msg-pop { animation: msgPop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes msgPop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .recording-pulse { animation: pulseRed 1s infinite; }
+        @keyframes pulseRed { 0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(244, 63, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); } }
+        .date-badge { font-size: 10px; background: #fce7f3; color: #be185d; padding: 4px 12px; border-radius: 999px; margin: 15px auto; width: fit-content; font-weight: 800; border: 1px solid #f9a8d4; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const COLLECTIONS = { MSGS: "msgs_v19", ROOMS: "rooms_v19" };
+
+        const getDateLabel = (ts) => {
+            if (!ts) return "Today";
+            const date = new Date(ts.seconds * 1000);
+            const today = new Date();
+            const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+            if (date.toDateString() === today.toDateString()) return "Today";
+            if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+            return date.toLocaleDateString();
+        };
+
+        // --- ADMIN / GOD MODE COMPONENT ---
+        const AdminPanel = ({ onLogout }) => {
+            const [rooms, setRooms] = useState([]);
+            const [selectedRoom, setSelectedRoom] = useState(null);
+            const [roomMsgs, setRoomMsgs] = useState([]);
+            const [viewImg, setViewImg] = useState(null);
+
+            useEffect(() => {
+                return window.fb.onSnapshot(window.fb.collection(window.db, COLLECTIONS.ROOMS), (snap) => {
+                    setRooms(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+                });
+            }, []);
+
+            useEffect(() => {
+                if(!selectedRoom) return;
+                const q = window.fb.query(window.fb.collection(window.db, COLLECTIONS.MSGS), window.fb.where("room", "==", selectedRoom.id));
+                return window.fb.onSnapshot(q, (snap) => {
+                    let msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    msgs.sort((a,b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+                    setRoomMsgs(msgs);
+                });
+            }, [selectedRoom]);
+
+            const del = async (id) => { if(confirm("Delete message permanently?")) await window.fb.deleteDoc(window.fb.doc(window.db, COLLECTIONS.MSGS, id)); };
+
+            return (
+                <div className="h-screen bg-slate-900 text-white flex flex-col">
+                    <div className="p-4 bg-slate-800 flex justify-between items-center border-b border-slate-700 shadow-xl">
+                        <h1 className="text-xl font-black italic text-rose-500">GOD_MODE_SPY</h1>
+                        <button onClick={onLogout} className="bg-rose-600 px-4 py-1 rounded-full text-xs font-bold uppercase">Exit_Spy</button>
+                    </div>
+                    <div className="flex-1 flex overflow-hidden">
+                        <div className="w-1/3 border-r border-slate-700 overflow-y-auto p-2">
+                            {rooms.map(r => (
+                                <div key={r.id} onClick={() => setSelectedRoom(r)} className={`p-4 mb-2 rounded-2xl cursor-pointer transition ${selectedRoom?.id === r.id ? 'bg-rose-600 shadow-lg scale-95' : 'bg-slate-800 hover:bg-slate-700'}`}>
+                                    <p className="font-bold text-sm">📁 {r.id}</p>
+                                    <p className="text-[10px] text-rose-200 mt-1 uppercase tracking-widest">Key: {r.password}</p>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="w-2/3 bg-slate-950 p-6 overflow-y-auto">
+                            {selectedRoom ? (
+                                <div className="space-y-4">
+                                    <h2 className="text-center text-slate-500 text-xs font-bold uppercase mb-6">Intercepting Chat: {selectedRoom.id}</h2>
+                                    {roomMsgs.map(m => (
+                                        <div key={m.id} className="bg-slate-900 p-4 rounded-2xl border border-slate-800 shadow-md group relative">
+                                            <div className="flex justify-between items-center mb-2">
+                                                <span className="text-xs font-black text-rose-400 uppercase tracking-tighter">{m.sender}</span>
+                                                <button onClick={()=>del(m.id)} className="text-slate-600 hover:text-rose-500 transition opacity-0 group-hover:opacity-100"><i className="fa-solid fa-trash-can"></i></button>
+                                            </div>
+                                            {m.type === 'image' ? <img src={m.content} className="max-h-40 rounded-xl cursor-zoom-in" onClick={()=>setViewImg(m.content)} /> : 
+                                             m.type === 'audio' ? <p className="text-xs italic text-slate-500">Audio Message Intercepted</p> : 
+                                             <p className="text-sm text-slate-300">{m.content}</p>}
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : <div className="h-full flex items-center justify-center text-slate-700 font-black italic">CHOOSE_TARGET_ROOM</div>}
+                        </div>
+                    </div>
+                    {viewImg && <div className="fixed inset-0 bg-black/95 z-[100] flex items-center justify-center p-4" onClick={()=>setViewImg(null)}><img src={viewImg} className="max-w-full max-h-full rounded shadow-2xl" /></div>}
+                </div>
+            );
+        };
+
+        // --- USER CHAT COMPONENT ---
+        const App = () => {
+            // *** YAHAN HAI MAGIC FIX ***
+            // Ye line browser ko force karegi Title change karne ke liye
+            useEffect(() => { document.title = "SafeHaven 💗"; }, []);
+
+            const [user, setUser] = useState(JSON.parse(localStorage.getItem("chatUser")) || null);
+            const [isAdmin, setIsAdmin] = useState(false);
+            const [messages, setMessages] = useState([]);
+            const [text, setText] = useState("");
+            const [online, setOnline] = useState([]);
+            const [typing, setTypers] = useState([]);
+            const [unread, setUnread] = useState(0);
+            
+            // Interaction States
+            const [isRecording, setIsRecording] = useState(false);
+            const [viewImg, setViewImg] = useState(null);
+            const [reactions, setReactions] = useState(null);
+            const [replyTo, setReplyTo] = useState(null);
+            const [editMsg, setEditMsg] = useState(null);
+            const [history, setHistory] = useState(null);
+            const [info, setInfo] = useState(false);
+
+            const bottomRef = useRef();
+            const scrollRef = useRef();
+            const mediaRecorder = useRef(null);
+            const chunks = useRef([]);
+            const timerRef = useRef();
+            const cancelFlag = useRef(false);
+
+            // 1. Presence & Heartbeat logic
+            useEffect(() => {
+                if (!user || isAdmin) return;
+                const pRef = window.fb.doc(window.db, `${COLLECTIONS.ROOMS}/${user.room}/presence/${user.name}`);
+                const update = () => window.fb.setDoc(pRef, { name: user.name, lastSeen: Date.now(), isTyping: text.length > 0 });
+                update(); 
+                const interval = setInterval(update, 3000);
+                const unsub = window.fb.onSnapshot(window.fb.collection(window.db, `${COLLECTIONS.ROOMS}/${user.room}/presence`), (snap) => {
+                    const now = Date.now(); const active = []; const typers = [];
+                    snap.docs.forEach(d => {
+                        const data = d.data();
+                        if (now - data.lastSeen < 12000) {
+                            active.push(data.name);
+                            if (data.isTyping && data.name !== user.name) typers.push(data.name);
+                        }
+                    });
+                    setOnline(active); setTypers(typers);
+                });
+                return () => { clearInterval(interval); unsub(); };
+            }, [user, text, isAdmin]);
+
+            // 2. Messages & Seen (Intersection logic)
+            useEffect(() => {
+                if (!user || isAdmin) return;
+                const q = window.fb.query(window.fb.collection(window.db, COLLECTIONS.MSGS), window.fb.where("room", "==", user.room));
+                return window.fb.onSnapshot(q, (snap) => {
+                    let msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    msgs.sort((a,b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+                    setMessages(msgs);
+
+                    // TURBO SEEN
+                    msgs.forEach(async (m) => {
+                        if (m.sender !== user.name && (!m.seenBy || !m.seenBy.includes(user.name))) {
+                            await window.fb.updateDoc(window.fb.doc(window.db, COLLECTIONS.MSGS, m.id), { seenBy: window.fb.arrayUnion(user.name) });
+                        }
+                    });
+
+                    // Auto Scroll check
+                    if (scrollRef.current && (scrollRef.current.scrollHeight - scrollRef.current.scrollTop - scrollRef.current.clientHeight < 250)) {
+                        setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 150);
+                        setUnread(0);
+                    } else { setUnread(prev => prev + 1); }
+                });
+            }, [user, isAdmin]);
+
+            // 3. Send Message / Edit / Reaction
+            const send = async (type='text', content=null, reaction=null, msgId=null) => {
+                if (reaction) { await window.fb.updateDoc(window.fb.doc(window.db, COLLECTIONS.MSGS, msgId), { reaction }); setReactions(null); return; }
+                
+                if (editMsg) {
+                    if(!text.trim()) return;
+                    await window.fb.updateDoc(window.fb.doc(window.db, COLLECTIONS.MSGS, editMsg.id), { 
+                        content: text, isEdited: true, editHistory: window.fb.arrayUnion({ content: editMsg.content, time: Date.now() }) 
+                    });
+                    setEditMsg(null); setText(""); return;
+                }
+
+                const c = content || text; if(!c) return;
+                setText(""); setReplyTo(null);
+                const mData = {
+                    sender: user.name, room: user.room, content: c, type,
+                    createdAt: window.fb.serverTimestamp(), seenBy: [],
+                    replyTo: replyTo ? {name: replyTo.sender, content: replyTo.content} : null,
+                    isEdited: false, editHistory: []
+                };
+                await window.fb.addDoc(window.fb.collection(window.db, COLLECTIONS.MSGS), mData);
+                // Last message preview saved to room doc
+                await window.fb.updateDoc(window.fb.doc(window.db, COLLECTIONS.ROOMS, user.room), { lastMsg: type==='text'?c:'Media file', lastTime: window.fb.serverTimestamp() }, {merge:true});
+            };
+
+            const startRec = async () => {
+                try {
+                    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder.current = new MediaRecorder(s); chunks.current = []; cancelFlag.current = false;
+                    mediaRecorder.current.ondataavailable = e => chunks.current.push(e.data);
+                    mediaRecorder.current.onstop = () => {
+                        if(!cancelFlag.current && chunks.current.length > 0) {
+                            const reader = new FileReader(); reader.readAsDataURL(new Blob(chunks.current));
+                            reader.onloadend = () => send('audio', reader.result);
+                        }
+                    };
+                    mediaRecorder.current.start(); setIsRecording(true);
+                } catch(e) { alert("Mic Permission Denied!"); }
+            };
+
+            let lastD = null;
+
+            if (isAdmin) return <AdminPanel onLogout={() => setIsAdmin(false)} />;
+            if (!user) return <Login onJoin={(u) => u.isAdmin ? setIsAdmin(true) : (setUser(u), localStorage.setItem("chatUser", JSON.stringify(u)))} />;
+
+            return (
+                <div className="flex flex-col h-screen max-w-md mx-auto bg-white shadow-2xl relative">
+                    {/* Header */}
+                    <div className="p-4 bg-rose-500 text-white flex justify-between items-center shadow-lg z-[60] cursor-pointer" onClick={()=>setInfo(true)}>
+                        <div className="flex items-center gap-3">
+                            <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse shadow-[0_0_8px_rgba(74,222,128,0.8)]"></div>
+                            <div>
+                                <h2 className="font-black text-sm uppercase tracking-tighter">Room: {user.room}</h2>
+                                <p className="text-[9px] opacity-80 uppercase font-bold tracking-widest">{typing.length > 0 ? `${typing[0]} is typing...` : `Active: ${online.join(", ")}`}</p>
+                            </div>
+                        </div>
+                        <button onClick={(e)=>{e.stopPropagation(); localStorage.clear(); window.location.reload();}} className="w-10 h-10 rounded-full bg-rose-600 flex items-center justify-center hover:rotate-90 transition-transform duration-500"><i className="fa-solid fa-power-off"></i></button>
+                    </div>
+
+                    {/* Messages Area */}
+                    <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#fff1f2] hide-scrollbar" onClick={()=>setReactions(null)}>
+                        {messages.map((m) => {
+                            const dLabel = getDateLabel(m.createdAt);
+                            const showD = dLabel !== lastD; lastD = dLabel;
+                            return (
+                                <React.Fragment key={m.id}>
+                                    {showD && <div className="date-badge msg-pop">{dLabel}</div>}
+                                    <div className={`flex flex-col ${m.sender === user.name ? 'items-end' : 'items-start'}`}>
+                                        <div className={`flex items-end gap-2 max-w-[85%] ${m.sender === user.name ? 'flex-row-reverse' : 'flex-row'}`}>
+                                            
+                                            {/* Action Buttons Icons */}
+                                            <div className="flex flex-col gap-2">
+                                                <button onClick={(e)=>{e.stopPropagation(); setReactions(m.id)}} className="text-rose-300 hover:text-rose-500 transition-colors bg-white/40 p-1 rounded-full"><i className="fa-regular fa-face-smile text-xs"></i></button>
+                                                {m.sender === user.name && m.type === 'text' && <button onClick={(e)=>{e.stopPropagation(); setEditMsg(m); setText(m.content);}} className="text-rose-300 hover:text-blue-500 transition-colors bg-white/40 p-1 rounded-full"><i className="fa-solid fa-pencil text-xs"></i></button>}
+                                            </div>
+
+                                            {/* Message Bubble */}
+                                            <div 
+                                                onDoubleClick={()=>setReplyTo(m)}
+                                                className={`msg-pop p-3 rounded-2xl relative shadow-md ${m.sender === user.name ? 'bg-rose-500 text-white rounded-tr-none' : 'bg-white text-rose-900 border border-rose-100 rounded-tl-none'}`}
+                                            >
+                                                {m.replyTo && <div className="text-[9px] bg-black/10 p-2 mb-1 rounded-lg border-l-2 border-rose-300 italic">Reply: {m.replyTo.content.substring(0,15)}...</div>}
+                                                <p className="text-[9px] font-black mb-1 opacity-60 uppercase tracking-widest">{m.sender}</p>
+                                                
+                                                {m.type === 'image' ? <img src={m.content} className="rounded-xl w-full border-2 border-white/20 shadow-inner" onClick={()=>setViewImg(m.content)} /> : 
+                                                 m.type === 'audio' ? <audio controls src={m.content} className="h-8 w-44 mt-1" /> : 
+                                                 <p className="text-sm font-medium leading-relaxed">{m.content}</p>}
+
+                                                {/* Bubble Footer */}
+                                                <div className="flex justify-end items-center gap-1 mt-1">
+                                                    {m.isEdited && <span onClick={(e)=>{e.stopPropagation(); setHistory(m)}} className="text-[8px] font-bold text-blue-300 italic underline cursor-pointer mr-1">(edited)</span>}
+                                                    <span className="text-[8px] font-bold opacity-60 uppercase">{m.createdAt ? new Date(m.createdAt.seconds*1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : "..."}</span>
+                                                    {m.sender === user.name && (m.seenBy?.length > 0 ? <i className="fa-solid fa-check-double text-[9px] text-green-300"></i> : <i className="fa-solid fa-check text-[9px] opacity-60"></i>)}
+                                                    {m.reaction && <span className="absolute -bottom-2 -right-1 bg-white rounded-full text-[10px] px-2 shadow-lg border border-rose-100">{m.reaction}</span>}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {/* Reaction Picker Pop */}
+                                        {reactions === m.id && (
+                                            <div className="bg-white shadow-2xl rounded-full p-2 flex gap-3 border border-rose-100 mt-2 z-50 animate-bounce">
+                                                {['💋','😂','😮','👄','👍'].map(e => <span key={e} onClick={()=>send(null,null,e,m.id)} className="cursor-pointer hover:scale-150 transition-transform">{e}</span>)}
+                                            </div>
+                                        )}
+                                    </div>
+                                </React.Fragment>
+                            );
+                        })}
+                        <div ref={bottomRef} />
+                    </div>
+
+                    {/* Unread & Scroll Button */}
+                    {unread > 0 && <button onClick={()=>{bottomRef.current.scrollIntoView({behavior:'smooth'}); setUnread(0);}} className="absolute bottom-24 right-4 bg-rose-600 text-white text-[10px] px-4 py-2 rounded-full shadow-2xl z-[70] font-black animate-bounce uppercase">New Msg ({unread}) ↓</button>}
+
+                    {/* Input Area */}
+                    <div className="p-3 border-t bg-white z-[80]">
+                        {replyTo && <div className="text-[10px] bg-rose-50 p-2 mb-2 flex justify-between rounded-xl border-l-4 border-rose-500"><span>Replying to <b>{replyTo.sender}</b></span><button onClick={()=>setReplyTo(null)} className="font-bold text-rose-500">X</button></div>}
+                        {editMsg && <div className="text-[10px] bg-blue-50 p-2 mb-2 flex justify-between rounded-xl border-l-4 border-blue-500"><span><b>Editing Message...</b></span><button onClick={()=>{setEditMsg(null); setText("");}} className="font-bold text-blue-500">X</button></div>}
+                        
+                        <div className="flex gap-2 items-center">
+                            {isRecording ? (
+                                <div className="flex-1 bg-rose-50 p-2 rounded-full flex justify-between items-center recording-pulse">
+                                    <span className="text-rose-500 text-[10px] font-black px-4 animate-pulse uppercase tracking-widest">Recording...</span>
+                                    <div className="flex gap-2">
+                                        <button onClick={()=>{cancelFlag.current=true; if(mediaRecorder.current) mediaRecorder.current.stop(); setIsRecording(false);}} className="w-10 h-10 bg-gray-200 rounded-full text-gray-500 hover:bg-gray-300 transition-colors"><i className="fa-solid fa-trash-can"></i></button>
+                                        <button onClick={()=>{if(mediaRecorder.current) mediaRecorder.current.stop(); setIsRecording(false);}} className="w-10 h-10 bg-rose-500 rounded-full text-white shadow-lg"><i className="fa-solid fa-check"></i></button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    <label className="w-11 h-11 flex items-center justify-center bg-rose-50 rounded-full text-rose-500 cursor-pointer hover:bg-rose-500 hover:text-white transition-all"><i className="fa-solid fa-camera"></i><input type="file" className="hidden" accept="image/*" onChange={(e)=>{const f=e.target.files[0]; if(f){const r=new FileReader(); r.onload=ev=>send('image',ev.target.result); r.readAsDataURL(f);}}} /></label>
+                                    <input className="flex-1 bg-rose-50/50 p-4 rounded-3xl outline-none text-sm font-medium focus:ring-2 focus:ring-rose-200 transition-shadow" placeholder="Type your heart out..." value={text} onChange={e=>setText(e.target.value)} onKeyPress={e=>e.key==='Enter'&&send()} />
+                                    {text.trim() || editMsg ? <button onClick={()=>send()} className="bg-rose-500 text-white w-12 h-12 rounded-full shadow-lg shadow-rose-200 active:scale-90 transition-transform"><i className={`fa-solid ${editMsg?'fa-check':'fa-paper-plane'}`}></i></button> : <button onClick={startRec} className="bg-rose-50 text-rose-400 w-12 h-12 rounded-full hover:bg-rose-500 hover:text-white transition-all"><i className="fa-solid fa-microphone"></i></button>}
+                                </>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Modals & Popups */}
+                    {info && <div className="fixed inset-0 bg-rose-950/80 backdrop-blur-sm z-[200] flex items-center justify-center p-6" onClick={()=>setInfo(false)}><div className="bg-white w-full max-w-xs rounded-[2rem] p-8 text-center shadow-2xl msg-pop" onClick={e=>e.stopPropagation()}><h3 className="font-black text-rose-500 mb-6 uppercase tracking-tighter text-xl">Room Secrets ℹ️</h3><div className="space-y-4 text-left font-bold text-slate-600 text-xs"><div className="bg-rose-50 p-3 rounded-2xl flex justify-between"><span>ROOM_ID:</span><span className="text-rose-500">{user.room}</span></div><div className="bg-rose-50 p-3 rounded-2xl"><span>ONLINE:</span><div className="flex flex-wrap gap-1 mt-2">{online.map(o=><span key={o} className="bg-green-500 text-white px-2 py-1 rounded-lg text-[8px] uppercase">{o}</span>)}</div></div></div><button onClick={()=>setInfo(false)} className="w-full bg-rose-500 text-white p-4 rounded-2xl mt-8 font-black uppercase tracking-widest shadow-lg shadow-rose-200">Close</button></div></div>}
+                    {history && <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[200] flex items-center justify-center p-6" onClick={()=>setHistory(null)}><div className="bg-white w-full max-w-sm rounded-[2rem] p-8 shadow-2xl msg-pop" onClick={e=>e.stopPropagation()}><h3 className="font-black text-slate-800 mb-6 uppercase tracking-tighter border-b-2 border-slate-100 pb-2">Edit History 🕒</h3><div className="space-y-3 max-h-60 overflow-y-auto pr-2 hide-scrollbar">{history.editHistory.map((h, i) => (<div key={i} className="bg-slate-50 p-4 rounded-2xl border border-slate-100"><p className="text-sm text-slate-700 font-medium leading-relaxed">{h.content}</p><p className="text-[9px] text-slate-400 mt-2 font-bold uppercase">{new Date(h.time).toLocaleString()}</p></div>))}</div><button onClick={()=>setHistory(null)} className="w-full bg-slate-800 text-white p-4 rounded-2xl mt-8 font-black uppercase">Dismiss</button></div></div>}
+                    {viewImg && <div className="fixed inset-0 bg-black/95 z-[300] flex items-center justify-center p-4 animate-in fade-in duration-300" onClick={()=>setViewImg(null)}><img src={viewImg} className="max-w-full max-h-full rounded shadow-2xl shadow-white/10" /><button className="absolute top-6 right-6 text-white text-3xl font-light hover:rotate-90 transition-transform duration-300">×</button></div>}
+                </div>
+            );
+        };
+
+        const Login = ({ onJoin }) => {
+            const [n, setN] = useState(""); const [r, setR] = useState(""); const [p, setP] = useState(""); const [err, setErr] = useState("");
+            const handleJoin = async () => {
+                if (n === "admin" && r === "sagu baby i love you" && p === "admin") { onJoin({ isAdmin: true }); return; }
+                if(!n || !r || !p) return; setErr("");
+                try {
+                    const roomRef = window.fb.doc(window.db, COLLECTIONS.ROOMS, r);
+                    const snap = await window.fb.getDoc(roomRef);
+                    if (snap.exists()) {
+                        if (snap.data().password === p) { onJoin({name:n, room:r}); } else { setErr("Wrong Password! 🚫"); }
+                    } else {
+                        await window.fb.setDoc(roomRef, { password: p, createdAt: window.fb.serverTimestamp() });
+                        onJoin({name:n, room:r});
+                    }
+                } catch(e) { setErr("Connection Error"); }
+            };
+            return (
+                <div className="h-screen flex items-center justify-center p-6 bg-rose-50 text-center">
+                    <div className="bg-white p-10 rounded-[3rem] shadow-2xl w-full max-w-sm border-t-8 border-rose-500">
+                        <div className="text-rose-500 text-5xl mb-6 animate-bounce"><i className="fa-solid fa-heart"></i></div>
+                        <h1 className="text-4xl font-black text-slate-800 mb-2 tracking-tighter uppercase italic">SafeHaven 💗</h1>
+                        <p className="text-[10px] text-rose-400 mb-8 font-black uppercase tracking-widest opacity-80">God Edition • Final Fix</p>
+                        <div className="space-y-4">
+                            <input className="w-full p-4 bg-rose-50 border-none rounded-2xl outline-none font-bold text-slate-700 placeholder:text-rose-300" placeholder="Username" onChange={e=>setN(e.target.value)} />
+                            <input className="w-full p-4 bg-rose-50 border-none rounded-2xl outline-none font-bold text-slate-700 placeholder:text-rose-300" placeholder="Room ID" onChange={e=>setR(e.target.value)} />
+                            <input className="w-full p-4 bg-rose-50 border-none rounded-2xl outline-none font-bold text-slate-700 placeholder:text-rose-300" type="password" placeholder="Password" onChange={e=>setP(e.target.value)} />
+                        </div>
+                        {err && <p className="text-rose-600 text-[10px] font-black mt-4 uppercase animate-pulse">{err}</p>}
+                        <button onClick={handleJoin} className="w-full bg-rose-500 text-white p-5 rounded-2xl mt-8 font-black uppercase tracking-widest shadow-lg shadow-rose-200 active:scale-95 transition-all">Launch Room</button>
+                    </div>
+                </div>
+            );
+        };
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
